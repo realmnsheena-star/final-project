@@ -53,8 +53,10 @@ function HealthIndicator() {
       dot: 'bg-rose-500',
       icon: WifiOff,
       iconCls: 'text-rose-600',
-      title: 'Backend offline',
-      desc: 'Start your FastAPI server so AI features can work.',
+      title: health.corsBlocked ? 'Blocked by CORS policy' : 'Backend offline',
+      desc: health.corsBlocked
+        ? `The server at ${API_URL} is running and responding, but the browser blocked the request. Add CORSMiddleware with allow_origins ["http://localhost:5173", "http://127.0.0.1:5173"] to your FastAPI app, then reload.`
+        : `Could not reach ${API_URL}. Start your FastAPI server so AI features can work.`,
     },
   }[health.status];
 

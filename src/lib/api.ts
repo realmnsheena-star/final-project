@@ -18,6 +18,21 @@ export class BackendError extends Error implements ApiError {
   }
 }
 
+export function isNotFound(e: unknown): boolean {
+  return e instanceof BackendError && e.status === 404;
+}
+
+// Opaque probe: succeeds whenever the server responds at all, regardless of CORS.
+// Used to distinguish "server not running" from "server reachable but CORS-blocked".
+export async function probeReachable(): Promise<boolean> {
+  try {
+    await fetch(`${API_URL}/health`, { mode: 'no-cors', cache: 'no-store' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Params = Record<string, string | number | undefined>;
 
 function buildUrl(path: string, params?: Params): string {
@@ -72,7 +87,14 @@ async function request<T>(
   if (!res.ok) {
     throw new BackendError(await parseError(res), false, res.status);
   }
-  return (await res.json()) as T;
+  if (res.status === 204) return {} as T;
+  const text = await res.text();
+  if (!text) return {} as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return {} as T;
+  }
 }
 
 export const api = {
@@ -124,5 +146,22 @@ export const api = {
       body: JSON.stringify({ document_id: documentId }),
     }),
 
-  getHistory: () => request<import('./types').HistoryResponse>('/api/history'),
+  getHistory: async () => {
+    try {
+      return await request<import('./types').HistoryResponse>('/api/history');
+    } catch (e) {
+      if (isNotFound(e)) {
+        // Endpoint not implemented yet on the backend — treat as empty history,
+        // not as a backend outage.
+        return {
+          documents: 0,
+          sessions: 0,
+          quiz_history: [],
+          weak_topics: [],
+          recent_activity: [],
+        } satisfies import('./types').HistoryResponse;
+      }
+      throw e;
+    }
+  },
 };

@@ -128,7 +128,8 @@ export default function Dashboard() {
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            The backend is offline — stats and AI features need your FastAPI server running.
+            The backend is offline — stats and AI features need your FastAPI server running. If the
+            server is already running, this is likely a CORS block; see Settings for the fix.
           </span>
           <Link to="/settings" className="shrink-0 font-semibold underline underline-offset-2">
             Settings

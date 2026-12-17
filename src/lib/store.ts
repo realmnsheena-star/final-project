@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { API_KEY_STORAGE, api } from './api';
+import { API_KEY_STORAGE, api, probeReachable } from './api';
 import type { DocumentSummary, HealthResponse } from './types';
 export type HealthState = {
   status: 'checking' | 'online' | 'offline';
   info: HealthResponse | Record<string, unknown> | null;
   checkedAt: Date | null;
+  corsBlocked?: boolean;
 };
 
 type GlobalState = {
@@ -87,12 +88,22 @@ export const appStore = {
     setState({ health: { status: 'checking', info: null, checkedAt: null } });
     try {
       const info = (await api.health()) as HealthResponse | Record<string, unknown>;
+      // Health status is determined ONLY by GET /health succeeding.
+      // Optional endpoints (history, etc.) may fail without affecting this.
       setState({
-        health: { status: 'online', info, checkedAt: new Date() },
+        health: { status: 'online', info, checkedAt: new Date(), corsBlocked: false },
       });
     } catch {
+      // /health failed — check if the server is at least reachable. If it is,
+      // the failure is CORS, not an outage.
+      const reachable = await probeReachable();
       setState({
-        health: { status: 'offline', info: null, checkedAt: new Date() },
+        health: {
+          status: 'offline',
+          info: null,
+          checkedAt: new Date(),
+          corsBlocked: reachable,
+        },
       });
     }
   },
